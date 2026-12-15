@@ -243,6 +243,13 @@ section{animation:enter .32s ease-out}dt,label{font-weight:700}dd{background:#f6
 @media(max-width:760px){header div{font-size:13px}header small{white-space:nowrap;font-size:10px}header img{height:27px}aside{padding:20px 16px}aside svg{right:-3%;width:42%}aside p{font-size:13px;max-width:62%}article button,article a{font-size:19px}article span{font-size:13px}h1{max-width:65%}}
 @media(prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important;scroll-behavior:auto!important}#mascot.hi #wing{transform:rotate(0deg)}}
 @media print{body{background:white}aside{box-shadow:none;padding:0}}
+</style><style>
+.grid-2,.grid-2>.form-group{min-width:0;max-width:100%}
+.fecha-control{display:flex;width:100%;min-width:0;box-sizing:border-box;overflow:hidden;border:1px solid #dad5eb;background:#faf9fe;border-radius:13px}
+.fecha-control:focus-within{outline:3px solid #8268e9;outline-offset:2px}
+#fechaActual{display:block;flex:1 1 0%;width:0;min-width:0;max-width:100%;box-sizing:border-box;margin:0;border:0;outline:none;background:transparent;padding:12px;font-size:16px;line-height:1.35;min-height:46px;-webkit-appearance:none;appearance:none}
+#fechaActual::-webkit-date-and-time-value{min-width:0;margin:0;text-align:left}
+#fechaActual::-webkit-datetime-edit{min-width:0;padding:0}
 </style><header><div><img id=logoForm alt=ISYSA>Seguridad industrial<small>Envío activo</small></div></header>
 <main><nav><b>1 · Tipo</b><b>2 · Datos</b><b>3 · Detalle</b><b>4 · Revisión</b></nav>
 <aside><h1></h1><p></p>
@@ -276,7 +283,7 @@ section{animation:enter .32s ease-out}dt,label{font-weight:700}dd{background:#f6
         <div class="grid-2">
             <div class="form-group">
                 <label>Fecha *</label>
-                <input type="date" name="fecha" id="fechaActual" onchange="actualizarNumeroSemana()" required>
+                <div class="fecha-control"><input type="date" name="fecha" id="fechaActual" onchange="actualizarNumeroSemana()" required></div>
             </div>
             <div class="form-group">
                 <label>Semana del Año</label>
@@ -1078,44 +1085,86 @@ function optimizarImagen(file) {
 
     // --- PDF (OPTIMIZADO PARA PESO) ---
     async function generarPDF(datos) {
-        const { jsPDF } = window.jspdf;
-        const doc = new jsPDF('p', 'mm', 'a4', true); 
-        const marginLeft = 15;
-
-        if(typeof LOGO_BASE64 !== 'undefined' && LOGO_BASE64) {
-            doc.addImage(LOGO_BASE64, 'PNG', marginLeft, 12, 25, 15, undefined, 'FAST');
+        const {jsPDF}=window.jspdf;
+        const doc=new jsPDF('p','mm','a4',true);
+        const navy='#152844',violet='#5146AB',grey='#465972',rule='#D9E0EB';
+        function font(size,bold=false,color=navy){doc.setFont('helvetica',bold?'bold':'normal').setFontSize(size).setTextColor(color)}
+        function txt(value,x,y,size,bold=false,color=navy,align='left'){
+            font(size,bold,color);doc.text(String(value||''),x,y,{align});
         }
-        
-        doc.setFontSize(14).setTextColor(0, 35, 68);
-        doc.text("INDUSTRIA SALINERA DE YUCATÁN S.A. DE C.V.", 45, 18);
-        doc.setFontSize(10).text("REPORTE DE CONDICIÓN INSEGURA", 45, 23);
-        doc.line(marginLeft, 30, 195, 30);
-
-        doc.autoTable({
-            startY: 35,
-            body: [
-                ['FECHA:', datos.fecha], ['UBICACIÓN:', datos.sitio],
-                ['EQUIPO:', datos.equipoAfectado], ['PRIORIDAD:', datos.prioridad],
-                ['REPORTÓ:', datos.observador], ['RESPONSABLES:', datos.responsables]
-            ],
-            theme: 'grid', styles: { fontSize: 8, cellPadding: 2 }
-        });
-
-        let y = doc.lastAutoTable.finalY + 10;
-        doc.text("DESCRIPCIÓN:", marginLeft, y);
-        const desc = doc.splitTextToSize(datos.descripcionCondicion || "", 180);
-        doc.setFont("helvetica", "normal").text(desc, marginLeft, y + 5);
-
-        if (datos.fotografia) {
-            doc.addImage(datos.fotografia, 'JPEG', marginLeft, y + 15, 80, 60, undefined, 'FAST');
+        function line(y){doc.setDrawColor(rule).setLineWidth(.3).line(15,y,195,y)}
+        function box(x,y,w,h,c,r=2){doc.setFillColor(c).roundedRect(x,y,w,h,r,r,'F')}
+        function fit(source,x,y,w,h,id){
+            const im=doc.getImageProperties(source),scale=Math.min(w/im.width,h/im.height);
+            const a=im.width*scale,b=im.height*scale;
+            doc.addImage(source,im.fileType,x+(w-a)/2,y+(h-b)/2,a,b,id,'FAST');
         }
-
-        if(typeof FIRMA_COORDINADOR_BASE64 !== 'undefined' && FIRMA_COORDINADOR_BASE64) {
-            doc.addImage(FIRMA_COORDINADOR_BASE64, 'PNG', 85, 250, 40, 12, undefined, 'FAST');
+        const [bg,fg]=({Alta:['#FFE1E1','#A5252E'],Media:['#FFF0CF','#874900'],Baja:['#DCF5EC','#07614F']})[datos.prioridad]||['#EFF2FA',navy];
+        const date=String(datos.fecha||'').split('-').reverse().join('/');
+        let y;
+        function header(){
+            doc.setFillColor(violet).rect(0,0,210,2.2,'F');
+            if(LOGO_BASE64)fit(LOGO_BASE64,15,9,35,14,'logo');
+            txt('Industria Salinera de Yucatán, S.A. de C.V.',195,14,11,true,navy,'right');
+            txt('SEGURIDAD INDUSTRIAL',195,20,9,true,violet,'right');
+            line(26);
+            txt('Reporte de condición insegura',15,39,20,true);
+            box(148,30,47,12,bg,3);
+            txt('Prioridad '+String(datos.prioridad||'').toLowerCase(),171.5,37.4,11,true,fg,'center');
+            txt('Fecha   '+date+'      /      Semana   '+String(datos.semana||'')+'      /      Hora   '+String(datos.horaReporte||'').replace(/[\u202f\u00a0]/g,' '),15,48,10,false,grey);
+            y=56;
         }
-        doc.line(65, 262, 145, 262);
-        doc.text("FIRMA DE RECIBIDO", 105, 267, {align: 'center'});
-
+        function more(){doc.addPage();header()}
+        function title(n,label){
+            box(15,y,10,8,violet);
+            txt(n,20,y+5.6,9,true,'#FFFFFF','center');
+            txt(label,29,y+5.9,13,true);
+            y+=12;
+        }
+        header();
+        title('01','Datos del reporte');
+        const rows=[['Ubicación',datos.sitio],['Equipo o zona',datos.equipoAfectado],['Reportó',datos.observador],['Responsables',datos.responsables]];
+        for(const [label,value] of rows){
+            font(11);
+            const parts=doc.splitTextToSize(String(value||'—'),132);
+            while(parts.length){
+                if(y+11>274){more();title('01','Datos del reporte · continuación')}
+                const lines=parts.splice(0,Math.floor((274-y-5)/5.5));
+                const h=5+lines.length*5.5;
+                doc.setFillColor('#F1F3FB').rect(15,y,42,h,'F');
+                txt(label,18,y+6.7,10,true,grey);
+                lines.forEach((l,i)=>txt(l,61,y+6.7+i*5.5,11));
+                y+=h;line(y);
+            }
+        }
+        y+=8;
+        font(11.5);
+        const lines=doc.splitTextToSize(String(datos.descripcionCondicion||'—').replace(/\r\n?/g,'\n'),178);
+        if(y+26>274)more();
+        title('02','Descripción de la condición');
+        for(const l of lines){
+            if(y+6>274){more();title('02','Descripción de la condición · continuación')}
+            txt(l,15,y+4.2,11.5);y+=5.7;
+        }
+        y+=7;
+        if(datos.fotografia){
+            if(y+12+58>242)more();
+            title('03','Evidencia fotográfica');
+            const h=Math.min(242-y,151);
+            box(15,y,180,h,'#F3F5F9');
+            fit(datos.fotografia,18,y+3,174,h-6,'foto');
+            y+=h;
+        }
+        if(y>247)more();
+        if(FIRMA_COORDINADOR_BASE64)fit(FIRMA_COORDINADOR_BASE64,80,247,50,17,'firma');
+        doc.setDrawColor(grey).setLineWidth(.3).line(72,265,138,265);
+        txt('Firma de recibido',105,271,10,true,navy,'center');
+        const count=doc.getNumberOfPages();
+        for(let i=1;i<=count;i++){
+            doc.setPage(i);line(280);
+            txt('ISYSA   /   Seguridad industrial',15,287,9,true,grey);
+            txt('Página '+i+' de '+count,195,287,9,false,grey,'right');
+        }
         doc.save(`REPORTE_${datos.fecha}.pdf`);
     }
 </script></html>
